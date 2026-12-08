@@ -415,7 +415,7 @@ uint8_t execute(CPU *cpu, Bus *bus, uint8_t opcode){
             cpu->ime_delay = 0;
             break;
         case 0xFB:   // EI
-            cpu->ime_delay = 2;
+            if(!cpu->ime && !cpu->ime_delay) cpu->ime_delay = 2;
             break;
         case 0xD9:   // RETI
             cpu->pc = pop16(cpu, bus);

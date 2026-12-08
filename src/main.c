@@ -1,6 +1,5 @@
 #include "bus.h"
 #include "cpu.h"
-#include <string.h>
 #include <stdio.h>
 
 int main(int argc, char **argv){
@@ -10,23 +9,12 @@ int main(int argc, char **argv){
     }
 
     static Bus bus;
-    memset(&bus, 0, sizeof(bus));
+    bus_init(&bus);
+
+    if(cart_load(&bus.cart, argv[1])) return 1;
 
     CPU cpu;
     cpu_init(&cpu);
-
-    FILE *file = fopen(argv[1], "rb");
-    if(file == NULL){
-        return 1;
-    }
-
-    size_t content = fread(bus.rom, 1, sizeof(bus.rom), file);
-    if(content == 0 || ferror(file)){
-        fclose(file);
-        return 1;
-    }
-
-    fclose(file);
 
     uint32_t line_cycles = 0;
     int trace = (argc > 2);
@@ -55,5 +43,8 @@ int main(int argc, char **argv){
             if(bus.io[0x44] == 144) bus.io[0x0F] |= 0x01;
         }
     }
+
+    cart_save(&bus.cart);
+    cart_free(&bus.cart);
     return 0;
 }

@@ -1,4 +1,30 @@
 #include "bus.h"
+#include <string.h>
+
+void bus_init(Bus *bus){
+    memset(bus, 0, sizeof(*bus));
+    bus->div_counter = 0xABCC;
+    bus->io[0x04] = 0xAB;
+    bus->io[0x0F] = 0xE1;
+    bus->io[0x40] = 0x91;
+    bus->io[0x47] = 0xFC;
+}
+
+static uint8_t joy_lines(const Bus *bus){
+    uint8_t sel = bus->io[0x00] & 0x30;
+    uint8_t out = 0x0F;
+    if(!(sel & 0x20)) out &= ~bus->joy_buttons;
+    if(!(sel & 0x10)) out &= ~bus->joy_dpad;
+    return out & 0x0F;
+}
+
+void bus_set_joypad(Bus *bus, uint8_t dpad, uint8_t buttons){
+    uint8_t before = joy_lines(bus);
+    bus->joy_dpad = dpad & 0x0F;
+    bus->joy_buttons = buttons & 0x0F;
+    uint8_t after = joy_lines(bus);
+    if(before & ~after) bus->io[0x0F] |= 0x10;
+}
 
 static uint8_t timer_signal(const Bus *bus){
     static const uint8_t bits[4] = {9, 3, 5, 7};
@@ -27,13 +53,13 @@ void timer_tick(Bus *bus, uint8_t cycles){
 
 uint8_t read_bus(Bus *bus, uint16_t addr){
     if(addr <= 0x7FFF){
-        return bus->rom[addr];
+        return cart_read_rom(&bus->cart, addr);
     }
     else if(addr >= 0x8000 && addr <= 0x9FFF){
         return bus->vram[addr - 0x8000];
     }
     else if(addr >= 0xA000 && addr <= 0xBFFF){
-        return bus->eram[addr - 0xA000];
+        return cart_read_ram(&bus->cart, addr);
     }
     else if(addr >= 0xC000 && addr <= 0xDFFF){
         return bus->wram[addr - 0xC000];
@@ -43,6 +69,7 @@ uint8_t read_bus(Bus *bus, uint16_t addr){
     }
     else if(addr >= 0xFF00 && addr <= 0xFF7F){
         uint8_t v = bus->io[addr - 0xFF00];
+        if(addr == 0xFF00) return 0xC0 | (v & 0x30) | joy_lines(bus);
         if(addr == 0xFF0F) return v | 0xE0;
         if(addr == 0xFF07) return v | 0xF8;
         return v;
@@ -59,13 +86,14 @@ uint8_t read_bus(Bus *bus, uint16_t addr){
 
 void write_bus(Bus *bus, uint16_t addr, uint8_t val){
     if(addr <= 0x7FFF){
+        cart_write_rom(&bus->cart, addr, val);
         return;
     }
     else if(addr >= 0x8000 && addr <= 0x9FFF){
         bus->vram[addr - 0x8000] = val;
     }
     else if(addr >= 0xA000 && addr <= 0xBFFF){
-        bus->eram[addr - 0xA000] = val;
+        cart_write_ram(&bus->cart, addr, val);
     }
     else if(addr >= 0xC000 && addr <= 0xDFFF){
         bus->wram[addr - 0xC000] = val;
@@ -92,6 +120,17 @@ void write_bus(Bus *bus, uint16_t addr, uint8_t val){
                 uint8_t before = timer_signal(bus);
                 bus->io[0x07] = val;
                 if(before && !timer_signal(bus)) tima_increment(bus);
+                break;
+            }
+            case 0xFF44:
+                break;
+            case 0xFF46: {
+                bus->io[0x46] = val;
+                uint16_t src = (uint16_t)val << 8;
+                if(src >= 0xE000) src -= 0x2000;
+                for(uint16_t i = 0; i < 0xA0; i++){
+                    bus->oam[i] = read_bus(bus, src + i);
+                }
                 break;
             }
             default:
