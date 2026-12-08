@@ -1,5 +1,6 @@
 #include "bus.h"
 #include "cpu.h"
+#include "display.h"
 #include <stdio.h>
 
 int main(int argc, char **argv){
@@ -19,7 +20,23 @@ int main(int argc, char **argv){
     uint32_t line_cycles = 0;
     int trace = (argc > 2);
 
-    while(1){
+    static uint32_t fb[SCREEN_W * SCREEN_H];
+    Display d;
+    if(display_init(&d, 4)){
+        cart_free(&bus.cart);
+        return 1;
+    }
+
+    for(int y = 0; y < SCREEN_H; y++){
+        for(int x = 0; x < SCREEN_W; x++){
+            uint32_t r = x * 255 / (SCREEN_W - 1);
+            uint32_t g = y * 255 / (SCREEN_H - 1);
+            fb[y * SCREEN_W + x] = 0xFF000000 | (r << 16) | (g << 8) | 0x80;
+        }
+    }
+
+    int running = 1;
+    while(running){
         uint16_t pc = cpu.pc;
         uint8_t opcode = read_bus(&bus, pc);
         uint8_t cycles = step(&cpu, &bus);
@@ -40,10 +57,15 @@ int main(int argc, char **argv){
         if(line_cycles >= 456){
             line_cycles -= 456;
             bus.io[0x44] = (bus.io[0x44] + 1) % 154;
-            if(bus.io[0x44] == 144) bus.io[0x0F] |= 0x01;
+            if(bus.io[0x44] == 144){
+                bus.io[0x0F] |= 0x01;
+                display_present(&d, fb);
+                running = display_poll(&d);
+            }
         }
     }
 
+    display_close(&d);
     cart_save(&bus.cart);
     cart_free(&bus.cart);
     return 0;
