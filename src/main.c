@@ -1,6 +1,7 @@
 #include "bus.h"
 #include "cpu.h"
 #include "display.h"
+#include "ppu.h"
 #include <stdio.h>
 
 int main(int argc, char **argv){
@@ -14,13 +15,16 @@ int main(int argc, char **argv){
 
     if(cart_load(&bus.cart, argv[1])) return 1;
 
+    static uint32_t fb[SCREEN_W * SCREEN_H];
+
     CPU cpu;
     cpu_init(&cpu);
 
-    uint32_t line_cycles = 0;
+    PPU ppu;
+    ppu_init(&ppu, fb);
+
     int trace = (argc > 2);
 
-    static uint32_t fb[SCREEN_W * SCREEN_H];
     Display d;
     if(display_init(&d, 4)){
         cart_free(&bus.cart);
@@ -35,6 +39,7 @@ int main(int argc, char **argv){
         }
     }
 
+    uint32_t frame_start = SDL_GetTicks();
     int running = 1;
     while(running){
         uint16_t pc = cpu.pc;
@@ -53,15 +58,21 @@ int main(int argc, char **argv){
         }
 
         timer_tick(&bus, cycles);
-        line_cycles += cycles;
-        if(line_cycles >= 456){
-            line_cycles -= 456;
-            bus.io[0x44] = (bus.io[0x44] + 1) % 154;
-            if(bus.io[0x44] == 144){
-                bus.io[0x0F] |= 0x01;
-                display_present(&d, fb);
-                running = display_poll(&d);
-            }
+        ppu_step(&ppu, &bus, cycles);
+
+        if(ppu.frame_ready){
+            ppu.frame_ready = 0;
+            display_present(&d, fb);
+            running = display_poll(&d);
+
+            uint8_t dpad;
+            uint8_t buttons;
+            display_keys(&dpad, &buttons);
+            bus_set_joypad(&bus, dpad, buttons);
+
+            uint32_t elapsed = SDL_GetTicks() - frame_start;
+            if(elapsed < 16) SDL_Delay(16 - elapsed);
+            frame_start = SDL_GetTicks();
         }
     }
 

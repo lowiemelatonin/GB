@@ -16,5 +16,6 @@ typedef struct {
 int display_init(Display *d, int scale);
 void display_present(Display *d, const uint32_t *fb);
 int display_poll(Display *d);
+void display_keys(uint8_t *dpad, uint8_t *buttons);
 void display_close(Display *d);
 #endif

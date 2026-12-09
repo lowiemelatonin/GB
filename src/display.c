@@ -52,6 +52,21 @@ void display_present(Display *d, const uint32_t *fb){
     SDL_RenderPresent(d->renderer);
 }
 
+void display_keys(uint8_t *dpad, uint8_t *buttons){
+    const uint8_t *k = SDL_GetKeyboardState(NULL);
+
+    *dpad = 0;
+    if(k[SDL_SCANCODE_RIGHT]) *dpad |= 0x01;
+    if(k[SDL_SCANCODE_LEFT]) *dpad |= 0x02;
+    if(k[SDL_SCANCODE_UP]) *dpad |= 0x04;
+    if(k[SDL_SCANCODE_DOWN]) *dpad |= 0x08;
+
+    *buttons = 0;
+    if(k[SDL_SCANCODE_Z]) *buttons |= 0x01;
+    if(k[SDL_SCANCODE_X]) *buttons |= 0x02;
+    if(k[SDL_SCANCODE_BACKSPACE]) *buttons |= 0x04;
+    if(k[SDL_SCANCODE_RETURN]) *buttons |= 0x08;
+}
 int display_poll(Display *d){
     (void)d;
     SDL_Event e;
