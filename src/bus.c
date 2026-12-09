@@ -72,6 +72,7 @@ uint8_t read_bus(Bus *bus, uint16_t addr){
         if(addr == 0xFF00) return 0xC0 | (v & 0x30) | joy_lines(bus);
         if(addr == 0xFF0F) return v | 0xE0;
         if(addr == 0xFF07) return v | 0xF8;
+        if(addr == 0xFF41) return v | 0x80;
         return v;
     }
     else if(addr >= 0xFF80 && addr <= 0xFFFE){
@@ -122,6 +123,9 @@ void write_bus(Bus *bus, uint16_t addr, uint8_t val){
                 if(before && !timer_signal(bus)) tima_increment(bus);
                 break;
             }
+            case 0xFF41:
+                bus->io[0x41] = (bus->io[0x41] & 0x07) | (val & 0x78);
+                break;
             case 0xFF44:
                 break;
             case 0xFF46: {
