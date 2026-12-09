@@ -1,8 +1,8 @@
 # GB
 Gameboy emulator
-[x] CPU
-[x] Bus
-[x] Cartridges
+[X] CPU
+[X] Bus
+[X] Cartridges
 - PPU
 - APU
 - GBC Support
