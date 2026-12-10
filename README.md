@@ -5,4 +5,3 @@ Gameboy emulator
 - [X] Cartridges
 - [X] PPU
 - [ ] APU
-- [ ] GBC Support
