@@ -4,4 +4,4 @@ Gameboy emulator
 - [X] Bus
 - [X] Cartridges
 - [X] PPU
-- [ ] APU
+- [X] APU
