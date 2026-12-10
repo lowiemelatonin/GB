@@ -3,6 +3,7 @@ LDLIBS = -lSDL2
 
 SRC = $(wildcard src/*.c)
 TARGET = main
+CFLAGS = -O2
 
 all: $(TARGET)
 
