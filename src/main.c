@@ -2,6 +2,8 @@
 #include "cpu.h"
 #include "display.h"
 #include "ppu.h"
+#include "audio.h"
+#include "apu.h"
 #include <stdio.h>
 
 int main(int argc, char **argv){
@@ -23,6 +25,9 @@ int main(int argc, char **argv){
     PPU ppu;
     ppu_init(&ppu, fb);
 
+    static APU apu;
+    apu_init(&apu);
+
     int trace = (argc > 2);
 
     Display d;
@@ -31,15 +36,13 @@ int main(int argc, char **argv){
         return 1;
     }
 
-    for(int y = 0; y < SCREEN_H; y++){
-        for(int x = 0; x < SCREEN_W; x++){
-            uint32_t r = x * 255 / (SCREEN_W - 1);
-            uint32_t g = y * 255 / (SCREEN_H - 1);
-            fb[y * SCREEN_W + x] = 0xFF000000 | (r << 16) | (g << 8) | 0x80;
-        }
+    Audio au;
+    if(audio_init(&au)){
+        display_close(&d);
+        cart_free(&bus.cart);
+        return 1;
     }
 
-    uint32_t frame_start = SDL_GetTicks();
     int running = 1;
     while(running){
         uint16_t pc = cpu.pc;
@@ -59,6 +62,7 @@ int main(int argc, char **argv){
 
         timer_tick(&bus, cycles);
         ppu_step(&ppu, &bus, cycles);
+        apu_step(&apu, &bus, cycles);
 
         if(ppu.frame_ready){
             ppu.frame_ready = 0;
@@ -70,12 +74,23 @@ int main(int argc, char **argv){
             display_keys(&dpad, &buttons);
             bus_set_joypad(&bus, dpad, buttons);
 
-            uint32_t elapsed = SDL_GetTicks() - frame_start;
-            if(elapsed < 16) SDL_Delay(16 - elapsed);
-            frame_start = SDL_GetTicks();
+            if(apu.n > 0){
+                audio_push(&au, apu.buf, apu.n);
+                apu.n = 0;
+            }
+
+            uint32_t wait_start = SDL_GetTicks();
+            while(audio_queued(&au) > 11760){
+                if(SDL_GetTicks() - wait_start > 100){
+                    SDL_ClearQueuedAudio(au.dev);
+                    break;
+                }
+                SDL_Delay(1);
+            }
         }
     }
 
+    audio_close(&au);
     display_close(&d);
     cart_save(&bus.cart);
     cart_free(&bus.cart);

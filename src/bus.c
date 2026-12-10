@@ -8,6 +8,9 @@ void bus_init(Bus *bus){
     bus->io[0x0F] = 0xE1;
     bus->io[0x40] = 0x91;
     bus->io[0x47] = 0xFC;
+    bus->io[0x26] = 0xF1;
+    bus->io[0x25] = 0xF3;
+    bus->io[0x24] = 0x77;
 }
 
 static uint8_t joy_lines(const Bus *bus){
@@ -51,6 +54,11 @@ void timer_tick(Bus *bus, uint8_t cycles){
     bus->io[0x04] = bus->div_counter >> 8;
 }
 
+static const uint8_t apu_masks[0x20] = {
+    0x80,0x3F,0x00,0xFF,0xBF, 0xFF,0x3F,0x00,0xFF,0xBF, 0x7F,0xFF,0x9F,0xFF,0xBF,
+    0xFF,0xFF,0x00,0x00,0xBF, 0x00,0x00,0x70, 0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF
+};
+
 uint8_t read_bus(Bus *bus, uint16_t addr){
     if(addr <= 0x7FFF){
         return cart_read_rom(&bus->cart, addr);
@@ -73,6 +81,7 @@ uint8_t read_bus(Bus *bus, uint16_t addr){
         if(addr == 0xFF0F) return v | 0xE0;
         if(addr == 0xFF07) return v | 0xF8;
         if(addr == 0xFF41) return v | 0x80;
+        if(addr >= 0xFF10 && addr <= 0xFF2F) return v | apu_masks[addr - 0xFF10];
         return v;
     }
     else if(addr >= 0xFF80 && addr <= 0xFFFE){
@@ -103,7 +112,35 @@ void write_bus(Bus *bus, uint16_t addr, uint8_t val){
         bus->oam[addr - 0xFE00] = val;
     }
     else if(addr >= 0xFF00 && addr <= 0xFF7F){
+        if(addr >= 0xFF10 && addr <= 0xFF25 && !(bus->io[0x26] & 0x80)){
+            if(addr == 0xFF11 || addr == 0xFF16) val &= 0x3F;
+            else if(addr != 0xFF1B && addr != 0xFF20) return;
+        }
         switch(addr){
+            case 0xFF26:
+                if(val & 0x80){
+                    bus->io[0x26] |= 0x80;
+                } else {
+                    memset(&bus->io[0x10], 0, 0x16);
+                    bus->io[0x26] = 0;
+                }
+                break;
+            case 0xFF14:
+                bus->io[0x14] = val;
+                bus->nrx4_written |= 1;
+                break;
+            case 0xFF19:
+                bus->io[0x19] = val;
+                bus->nrx4_written |= 2;
+                break;
+            case 0xFF1E:
+                bus->io[0x1E] = val;
+                bus->nrx4_written |= 4;
+                break;
+            case 0xFF23:
+                bus->io[0x23] = val;
+                bus->nrx4_written |= 8;
+                break;
             case 0xFF02:
                 bus->io[0x02] = val;
                 if(val == 0x81){
@@ -123,6 +160,22 @@ void write_bus(Bus *bus, uint16_t addr, uint8_t val){
                 if(before && !timer_signal(bus)) tima_increment(bus);
                 break;
             }
+            case 0xFF11:
+                bus->io[0x11] = val;
+                bus->len_written |= 1;
+                break;
+            case 0xFF16:
+                bus->io[0x16] = val;
+                bus->len_written |= 2;
+                break;
+            case 0xFF1B:
+                bus->io[0x1B] = val;
+                bus->len_written |= 4;
+                break;
+            case 0xFF20:
+                bus->io[0x20] = val;
+                bus->len_written |= 8;
+                break;
             case 0xFF41:
                 bus->io[0x41] = (bus->io[0x41] & 0x07) | (val & 0x78);
                 break;

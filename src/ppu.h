@@ -19,6 +19,7 @@ typedef struct {
     uint8_t bg_id[SCREEN_W];
     uint8_t win_line;
     uint8_t stat_line;
+    uint32_t off_dots;
 } PPU;
 
 void ppu_init(PPU *p, uint32_t *fb);

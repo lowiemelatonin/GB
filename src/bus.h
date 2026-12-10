@@ -14,6 +14,9 @@ typedef struct {
     uint8_t ie;
     uint8_t serial_byte;
     uint8_t serial_flag;
+    uint8_t len_written;
+
+    uint8_t nrx4_written;
 
     uint16_t div_counter;
 

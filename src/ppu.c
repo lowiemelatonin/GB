@@ -8,6 +8,7 @@ void ppu_init(PPU *p, uint32_t *fb){
     p->fb = fb;
     p->win_line = 0;
     p->stat_line = 0;
+    p->off_dots = 0;
 }
 
 static void render_bg_line(PPU *p, Bus *bus){
@@ -146,8 +147,15 @@ void ppu_step(PPU *p, Bus *bus, uint8_t cycles){
             p->stat_line = 0;
             bus->io[0x44] = 0;
             bus->io[0x41] &= 0xF8;
+
+            if(++p->off_dots >= 70224){
+                p->off_dots = 0;
+                for(int k = 0; k < SCREEN_W * SCREEN_H; k++) p->fb[k] = shades[0];
+                p->frame_ready = 1;
+            }
             continue;
         }
+        p->off_dots = 0;
         p->dots++;
 
         if(p->dots == 456){
