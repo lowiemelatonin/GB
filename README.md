@@ -1,7 +1,7 @@
 # GB
-<img src="assets/gamer-chan.png" width=180 align="right" alt="Gamer-chan">
+<img src="assets/gamer-chan.png" width=180 align="right" valign="middle" alt="Gamer-chan">
 
-Gameboy emulator
+A Gameboy emulator fully written in C!
 - [X] CPU
 - [X] Bus
 - [X] Cartridges
