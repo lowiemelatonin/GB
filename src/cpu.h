@@ -4,8 +4,6 @@
 #include <stdint.h>
 #include "bus.h"
 
-
-
 typedef enum {
     Z = 1 << 7,
     N = 1 << 6,
